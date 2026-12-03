@@ -5625,7 +5625,7 @@
     // Google account only, no credit card) and the API allows direct
     // browser calls, so it works from a static page with no server.
     const GEMINI_KEY_STORAGE = 'life_diary_gemini_key';
-    const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash'];
+    const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
 
     async function fetchGeminiSummary(geminiKey, key, dayEntries) {
       const d = new Date(key + 'T12:00:00');
