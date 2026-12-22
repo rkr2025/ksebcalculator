@@ -371,6 +371,27 @@
     .card-collapsible-summary::marker { font-size: 12px; color: var(--text-muted); }
     .card-collapsible-summary:hover h3 { color: var(--accent); }
 
+    /* -------------------------- Skill mastery --------------------------- */
+    .skill-form-row { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+    .skill-form-row input, .skill-form-row select {
+      min-width: 0; flex: 1; padding: 8px 10px; border: 1.5px solid var(--border);
+      border-radius: 8px; background: var(--surface); color: var(--text); font: inherit;
+    }
+    .skill-summary { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); margin-top: 12px; }
+    .skill-summary > summary { cursor: pointer; list-style-position: inside; }
+    .skill-summary > summary::-webkit-details-marker { color: var(--text-muted); }
+    .skill-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+    .skill-summary-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .skill-summary-name { font-weight: 700; }
+    .skill-summary-hours { font-size: 12px; color: var(--text-muted); text-align: right; }
+    .skill-progress-track { height: 9px; overflow: hidden; border-radius: 999px; background: var(--border); margin: 9px 0 5px; }
+    .skill-progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+    .skill-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-muted); }
+    .skill-log-list { margin: 12px 0 0; padding: 0; list-style: none; }
+    .skill-log-list li { padding: 7px 0; border-top: 1px dashed var(--border); font-size: 12px; }
+    .skill-log-date { color: var(--text-muted); }
+    @media (max-width: 420px) { .skill-form-row { flex-wrap: wrap; } .skill-form-row input, .skill-form-row select { flex-basis: 100%; } }
+
     /* ------------------------------ New entry ---------------------------- */
     textarea {
       width: 100%;
@@ -406,6 +427,7 @@
     }
     button:hover { transform: translateY(-1px); }
     button:active { transform: translateY(1px); filter: brightness(0.95); }
+    button:disabled, button:disabled:hover, button:disabled:active { opacity: 0.55; cursor: not-allowed; transform: none; filter: none; }
     .btn {
       padding: 9px 16px;
       font-size: 13.5px;
@@ -1987,6 +2009,33 @@
         </label>
         <button class="btn" id="addEntryBtn" type="button">Save Entry</button>
       </div>
+    </div>
+
+    <div class="card" id="skillMasteryCard">
+      <details id="skillMasteryDetails">
+        <summary class="card-collapsible-summary"><h3>🎯 Skill Mastery — Practice Hours</h3></summary>
+        <p class="backup-note">Track focused practice over time. Set a target for each skill and log completed sessions.</p>
+        <div class="skill-form-row">
+          <input id="skillNameInput" type="text" maxlength="80" placeholder="Skill name (e.g. Guitar)">
+          <input id="skillTargetInput" type="number" min="1" step="1" value="21" aria-label="Target hours">
+          <button class="btn btn-small" id="addSkillBtn" type="button">Add Skill</button>
+        </div>
+        <div class="skill-form-row">
+          <select id="skillSelect" aria-label="Choose a skill"><option value="">Add a skill to begin</option></select>
+          <input id="skillMinutesInput" type="number" min="1" step="1" placeholder="Minutes practiced">
+          <button class="btn btn-small" id="logSkillSessionBtn" type="button">Log Time</button>
+        </div>
+        <div class="skill-form-row">
+          <span id="skillTimerDisplay" class="skill-summary-hours" aria-live="off">00:00:00</span>
+          <button class="btn" id="startSkillTimerBtn" type="button">▶️ Start Practice</button>
+          <button class="btn-outline btn" id="stopSkillTimerBtn" type="button" disabled>⏹️ Stop &amp; Save</button>
+        </div>
+        <p class="backup-note" id="skillTimerStatus" aria-live="polite">Choose a skill, then start the timer.</p>
+        <div class="skill-form-row">
+          <input id="skillNoteInput" type="text" maxlength="160" placeholder="Optional session note">
+        </div>
+        <div id="skillMasteryList"></div>
+      </details>
     </div>
 
     <!-- Pomodoro timer -->
@@ -6157,6 +6206,178 @@
         }
       }
     });
+
+    // ---------------------------- Skill mastery ----------------------------
+    const SKILL_MASTERY_KEY = 'life_diary_skill_mastery';
+    const SKILL_TIMER_KEY = 'life_diary_skill_timer';
+    let skillTimerIntervalId = null;
+    function loadSkillTimer() {
+      try {
+        const timer = JSON.parse(localStorage.getItem(SKILL_TIMER_KEY) || 'null');
+        return timer && typeof timer.skillId === 'string' && Number.isFinite(timer.startedAt) ? timer : null;
+      } catch { return null; }
+    }
+    function formatSkillTimer(ms) {
+      const seconds = Math.max(0, Math.floor(ms / 1000));
+      return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+    function renderSkillTimer() {
+      const timer = loadSkillTimer();
+      const display = document.getElementById('skillTimerDisplay');
+      const startBtn = document.getElementById('startSkillTimerBtn');
+      const stopBtn = document.getElementById('stopSkillTimerBtn');
+      const select = document.getElementById('skillSelect');
+      const status = document.getElementById('skillTimerStatus');
+      startBtn.disabled = !!timer || !select.value;
+      stopBtn.disabled = !timer;
+      if (!timer) {
+        display.textContent = '00:00:00';
+        status.textContent = 'Choose a skill, then start the timer.';
+        return;
+      }
+      const skill = loadSkillMastery().find((item) => item.id === timer.skillId);
+      if (!skill) {
+        localStorage.removeItem(SKILL_TIMER_KEY);
+        renderSkillTimer();
+        return;
+      }
+      display.textContent = formatSkillTimer(Date.now() - timer.startedAt);
+      select.value = timer.skillId;
+      status.textContent = `Practice timer running for ${skill.name}.`;
+    }
+    function loadSkillMastery() {
+      try {
+        const skills = JSON.parse(localStorage.getItem(SKILL_MASTERY_KEY) || '[]');
+        return Array.isArray(skills) ? skills.filter((s) => s && typeof s.id === 'string' && typeof s.name === 'string') : [];
+      } catch { return []; }
+    }
+    function saveSkillMastery(skills) {
+      localStorage.setItem(SKILL_MASTERY_KEY, JSON.stringify(skills));
+    }
+    function renderSkillMastery() {
+      const skills = loadSkillMastery();
+      const select = document.getElementById('skillSelect');
+      const previous = select.value;
+      select.innerHTML = skills.length ? '' : '<option value="">Add a skill to begin</option>';
+      skills.forEach((skill) => {
+        const option = document.createElement('option');
+        option.value = skill.id;
+        option.textContent = skill.name;
+        select.appendChild(option);
+      });
+      if (skills.some((s) => s.id === previous)) select.value = previous;
+      renderSkillTimer();
+
+      const list = document.getElementById('skillMasteryList');
+      list.innerHTML = skills.map((skill) => {
+        const target = Number(skill.targetHours) > 0 ? Number(skill.targetHours) : 21;
+        const seconds = (Array.isArray(skill.sessions) ? skill.sessions : []).reduce((sum, session) => sum + (Number(session.seconds) || (Number(session.minutes) || 0) * 60), 0);
+        const hours = seconds / 3600;
+        const pct = Math.min(100, (hours / target) * 100);
+        const remaining = Math.max(0, target - hours);
+        const recent = (skill.sessions || []).slice(-5).reverse().map((session) => {
+          const note = session.note ? ` — ${escapeHtml(session.note)}` : '';
+          const duration = Number(session.seconds) > 0 ? formatSkillTimer(Number(session.seconds) * 1000) : `${Number(session.minutes) || 0} min`;
+          return `<li><span class="skill-log-date">${escapeHtml(session.date || '')}</span> · ${duration}${note}</li>`;
+        }).join('');
+        return `<details class="skill-summary"><summary class="skill-summary-top"><span class="skill-summary-name">${escapeHtml(skill.name)}</span><span class="skill-summary-hours">${hours.toFixed(1)} / ${target.toLocaleString()} hours</span></summary><div class="skill-progress-track" role="progressbar" aria-label="${escapeHtml(skill.name)} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct.toFixed(1)}"><div class="skill-progress-fill" style="width:${pct}%"></div></div><div class="skill-meta"><span>${pct.toFixed(2)}% complete</span><span>${remaining.toFixed(1)} hours to go</span></div>${recent ? `<ul class="skill-log-list">${recent}</ul>` : '<p class="backup-note">No practice sessions logged yet.</p>'}<div class="skill-actions"><button class="btn-outline btn btn-small" type="button" data-skill-action="edit" data-skill-id="${escapeHtml(skill.id)}">✏️ Edit</button><button class="btn-outline btn btn-small" type="button" data-skill-action="delete" data-skill-id="${escapeHtml(skill.id)}">🗑️ Delete</button></div></details>`;
+      }).join('');
+    }
+    document.getElementById('skillMasteryList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-skill-action]');
+      if (!button) return;
+      const skills = loadSkillMastery();
+      const skill = skills.find((item) => item.id === button.dataset.skillId);
+      if (!skill) return;
+
+      if (button.dataset.skillAction === 'edit') {
+        const newName = prompt('Edit skill name:', skill.name);
+        if (newName === null) return;
+        const trimmedName = newName.trim();
+        if (!trimmedName) { alert('Skill name cannot be empty.'); return; }
+        if (skills.some((item) => item.id !== skill.id && item.name.toLowerCase() === trimmedName.toLowerCase())) {
+          alert('A skill with that name already exists.');
+          return;
+        }
+        const targetInput = prompt('Target hours:', String(skill.targetHours || 21));
+        if (targetInput === null) return;
+        const targetHours = Number(targetInput);
+        if (!Number.isFinite(targetHours) || targetHours <= 0) { alert('Target hours must be a positive number.'); return; }
+        skill.name = trimmedName;
+        skill.targetHours = targetHours;
+        saveSkillMastery(skills);
+        renderSkillMastery();
+        return;
+      }
+
+      if (button.dataset.skillAction === 'delete' && confirm(`Delete “${skill.name}” and its practice history? This cannot be undone.`)) {
+        saveSkillMastery(skills.filter((item) => item.id !== skill.id));
+        const timer = loadSkillTimer();
+        if (timer && timer.skillId === skill.id) {
+          localStorage.removeItem(SKILL_TIMER_KEY);
+          if (skillTimerIntervalId) { clearInterval(skillTimerIntervalId); skillTimerIntervalId = null; }
+        }
+        renderSkillMastery();
+      }
+    });
+    document.getElementById('addSkillBtn').addEventListener('click', () => {
+      const nameInput = document.getElementById('skillNameInput');
+      const name = nameInput.value.trim();
+      const targetHours = Number(document.getElementById('skillTargetInput').value);
+      if (!name || !Number.isFinite(targetHours) || targetHours <= 0) { nameInput.focus(); return; }
+      const skills = loadSkillMastery();
+      if (skills.some((skill) => skill.name.toLowerCase() === name.toLowerCase())) { nameInput.focus(); return; }
+      const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      skills.push({ id, name, targetHours, sessions: [] });
+      saveSkillMastery(skills);
+      nameInput.value = '';
+      renderSkillMastery();
+      document.getElementById('skillSelect').value = id;
+      renderSkillTimer();
+    });
+    document.getElementById('logSkillSessionBtn').addEventListener('click', () => {
+      const id = document.getElementById('skillSelect').value;
+      const minutes = Number(document.getElementById('skillMinutesInput').value);
+      if (!id || !Number.isFinite(minutes) || minutes <= 0) { document.getElementById('skillMinutesInput').focus(); return; }
+      const skills = loadSkillMastery();
+      const skill = skills.find((item) => item.id === id);
+      if (!skill) return;
+      if (!Array.isArray(skill.sessions)) skill.sessions = [];
+      skill.sessions.push({ date: dateKey(new Date()), seconds: Math.round(minutes * 60), note: document.getElementById('skillNoteInput').value.trim() });
+      saveSkillMastery(skills);
+      document.getElementById('skillMinutesInput').value = '';
+      document.getElementById('skillNoteInput').value = '';
+      renderSkillMastery();
+      document.getElementById('skillSelect').value = id;
+    });
+    document.getElementById('skillSelect').addEventListener('change', renderSkillTimer);
+    document.getElementById('startSkillTimerBtn').addEventListener('click', () => {
+      const skillId = document.getElementById('skillSelect').value;
+      if (!skillId || loadSkillTimer()) return;
+      localStorage.setItem(SKILL_TIMER_KEY, JSON.stringify({ skillId, startedAt: Date.now() }));
+      renderSkillTimer();
+      if (skillTimerIntervalId) clearInterval(skillTimerIntervalId);
+      skillTimerIntervalId = setInterval(renderSkillTimer, 1000);
+    });
+    document.getElementById('stopSkillTimerBtn').addEventListener('click', () => {
+      const timer = loadSkillTimer();
+      if (!timer) return;
+      const seconds = Math.max(1, Math.floor((Date.now() - timer.startedAt) / 1000));
+      const skills = loadSkillMastery();
+      const skill = skills.find((item) => item.id === timer.skillId);
+      if (!skill) return;
+      if (!Array.isArray(skill.sessions)) skill.sessions = [];
+      skill.sessions.push({ date: dateKey(new Date(timer.startedAt)), seconds, note: document.getElementById('skillNoteInput').value.trim() });
+      saveSkillMastery(skills);
+      localStorage.removeItem(SKILL_TIMER_KEY);
+      document.getElementById('skillNoteInput').value = '';
+      if (skillTimerIntervalId) { clearInterval(skillTimerIntervalId); skillTimerIntervalId = null; }
+      renderSkillMastery();
+      document.getElementById('skillSelect').value = timer.skillId;
+      renderSkillTimer();
+    });
+    renderSkillMastery();
+    if (loadSkillTimer()) skillTimerIntervalId = setInterval(renderSkillTimer, 1000);
 
     // ------------------------------- Init ---------------------------------
     renderEntries();
