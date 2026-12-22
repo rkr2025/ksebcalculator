@@ -1818,6 +1818,13 @@
             </label>
           </div>
           <div class="panel-visibility-row">
+            <span>🎯 Skill Mastery</span>
+            <label class="switch">
+              <input type="checkbox" id="panelVisSkillMastery" checked>
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="panel-visibility-row">
             <span>⏱️ Hours of the Day</span>
             <label class="switch">
               <input type="checkbox" id="panelVisHoursOfDay" checked>
@@ -2978,6 +2985,7 @@
     const PANEL_VISIBILITY_KEY = 'life_diary_panel_visibility';
     const PANEL_VISIBILITY_TOGGLES = [
       { checkboxId: 'panelVisPomodoro', cardId: 'pomodoroCard' },
+      { checkboxId: 'panelVisSkillMastery', cardId: 'skillMasteryCard' },
       { checkboxId: 'panelVisHoursOfDay', cardId: 'hoursOfDayCard' },
       { checkboxId: 'panelVisBackup', cardId: 'backupRestoreCard' },
       { checkboxId: 'panelVisSearch', cardId: 'searchSection' },
