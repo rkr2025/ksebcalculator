@@ -390,7 +390,15 @@
     .skill-log-list { margin: 12px 0 0; padding: 0; list-style: none; }
     .skill-log-list li { padding: 7px 0; border-top: 1px dashed var(--border); font-size: 12px; }
     .skill-log-date { color: var(--text-muted); }
-    @media (max-width: 420px) { .skill-form-row { flex-wrap: wrap; } .skill-form-row input, .skill-form-row select { flex-basis: 100%; } }
+    @media (max-width: 420px) {
+      .skill-form-row--create, .skill-form-row--log { flex-wrap: nowrap; gap: 5px; }
+      .skill-form-row--create #skillNameInput { flex: 1 1 0; width: 0; }
+      .skill-form-row--create #skillTargetInput { flex: 0 0 58px; width: 58px; }
+      .skill-form-row--create #addSkillBtn,
+      .skill-form-row--log #logSkillSessionBtn { flex: 0 0 auto; padding-left: 8px; padding-right: 8px; }
+      .skill-form-row--log #skillSelect { flex: 1 1 0; width: 0; }
+      .skill-form-row--log #skillMinutesInput { flex: 0 1 88px; width: 88px; }
+    }
 
     /* ------------------------------ New entry ---------------------------- */
     textarea {
@@ -2022,14 +2030,14 @@
       <details id="skillMasteryDetails">
         <summary class="card-collapsible-summary"><h3>🎯 Skill Mastery — Practice Hours</h3></summary>
         <p class="backup-note">Track focused practice over time. Set a target for each skill and log completed sessions.</p>
-        <div class="skill-form-row">
-          <input id="skillNameInput" type="text" maxlength="80" placeholder="Skill name (e.g. Guitar)">
+        <div class="skill-form-row skill-form-row--create">
+          <input id="skillNameInput" type="text" maxlength="80" placeholder="Skill name">
           <input id="skillTargetInput" type="number" min="1" step="1" value="21" aria-label="Target hours">
           <button class="btn btn-small" id="addSkillBtn" type="button">Add Skill</button>
         </div>
-        <div class="skill-form-row">
+        <div class="skill-form-row skill-form-row--log">
           <select id="skillSelect" aria-label="Choose a skill"><option value="">Add a skill to begin</option></select>
-          <input id="skillMinutesInput" type="number" min="1" step="1" placeholder="Minutes practiced">
+          <input id="skillMinutesInput" type="number" min="1" step="1" placeholder="Minutes">
           <button class="btn btn-small" id="logSkillSessionBtn" type="button">Log Time</button>
         </div>
         <div class="skill-form-row">
